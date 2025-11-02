@@ -1,0 +1,271 @@
+---
+title: "MTCars Data Analysis Project"
+author: "Roy Hartigan"
+date: "2025-10-18"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r, include=FALSE}
+library(tidyverse)
+library(car)
+library(MASS)
+```
+
+```{r}
+## reading in the dataset and checking dimension, structure, and head and tail
+abalone <- read_csv("/Users/royhartigan/Downloads/Abalone-2.csv", col_names = FALSE)
+## adding column names as these did not come with dataset
+colnames(abalone) <- c("sex", "length", "diameter", "height", "whole weight", "shucked weight", "viscera weight", "shell weight", "rings")
+dim(abalone)
+head(abalone)
+abalone %>%
+  tail(n=5)
+str(abalone)
+
+abalone <- abalone%>%
+  mutate(sex = as.factor(sex))
+
+str(abalone)
+
+## assessing data quality
+sum(is.na(abalone))
+sum(duplicated(abalone))
+```
+
+## Part 1
+### ANOVA for Height by Sex
+```{r}
+## analysis of variance of mean height by sex
+model1 <- aov(height ~ sex, data = abalone )
+summary(model1)
+plot(model1)
+```
+
+#### This ANOVA model appears to show statistically significant differences in the mean height of abalone, by sex. As we can see from the plots of this model, the residuals vs fitted plot shows equal variance among the three sexes. The Q-Q plot of residuals shows almost perfect normality, barring three outliers. The scale-location plot also shows equal variance among each sex. Finally, the residuals vs leverage plot appears to show three outliers, ine of which exhibits high leverage. In the following code, the Tukey's HSD test will be used to examine which sexes these significant differences are between. 
+
+### Post-Hoc Testing
+```{r}
+## post-hoc testing after analysis of variance
+TukeyHSD(model1)
+```
+#### The Tukey's HSD test shows that there are significant differences in mean height between all sexes of abalone. On average, female abalone are approximately 0.05mm taller than infant abalone (95% CI 0.047mm - 0.053mm), female abalone are 0.006 taller than male abalone (95% CI 0.003mm - 0.010mm), and male abalone are 0.04mm taller than infant abalone (95% CI 0.040mm - 0.046mm).
+
+### ANOVA for Whole Weight by Sex
+```{r}
+## analysis of variance of mean whole weight by sex
+model2 <- aov(`whole weight` ~ sex, data = abalone )
+summary(model2)
+plot(model2)
+```
+#### This ANOVA model appears to show statistically significant differences in the mean whole weight of abalone, by sex. As we can see from the plots of this model, the residuals vs fitted plot shows equal variance among the three sexes. The Q-Q plot of residuals shows approximate normality, although this deviates from the Q-Q line as the values increase. The scale-location plot also shows equal variance among each sex. Finally, the residuals vs leverage plot appears to show three outliers, ine of which exhibits high leverage. In the following code, the Tukey's HSD test will be used to examine which sexes these significant differences are between. 
+
+### Post-Hoc Testing
+```{r}
+## post-hoc testing after analysis of variance
+TukeyHSD(model2)
+```
+#### The Tukey's HSD test shows that there are significant differences in mean whole weight between all sexes of abalone. On average, female abalone are approximately 0.615g heavier than infant abalone (95% CI 0.578g - 0.652g), female abalone are 0.055g heavier than male abalone (95% CI 0.0.019g - 0.091g), and male abalone are 0.560g heavier than infant abalone (95% CI 0.0.524 - 0.596g).
+
+
+## Part 2
+```{r}
+library(tidyverse)
+library(readr)
+miles <- read_csv('/Users/royhartigan/Downloads/15102024 138 PM - Assign3_data/miles_per_gallon.csv')
+## exploring dimensions and structure of the dataset
+dim(miles)
+str(miles)
+
+## finding the number of missing and duplicate values
+sum(is.na(miles))
+sum(duplicated(miles))
+
+## removing last 4 characters of trans variable to isolate auto/manual transmission
+miles$trans <- substr(miles$trans, 1, nchar(miles$trans) - 4)
+
+## recoding character variables to factor variables
+miles <- miles %>%
+  mutate(manufacturer = as.factor(manufacturer),
+         model = as.factor(model),
+         cyl = as.factor(cyl),
+         trans = as.factor(trans),
+         year = as.factor(year),
+         drv = as.factor(drv),
+         fl = as.factor(fl),
+         class = as.factor(class))
+```
+
+### Summary of the Dataset
+```{r}
+## summarising the dataset
+summary(miles)
+```
+
+### Univariate Analysis
+```{r}
+## Q-Q and boxplots of the displ, cty and hwy variables
+ggplot(miles, aes(sample = displ))+
+  stat_qq()+
+  stat_qq_line()+
+  labs(title = "Q-Q plot of engine displacement")+
+  theme_bw()
+
+
+ggplot(miles, aes(y = displ))+
+  geom_boxplot()+
+  labs(title = "Boxplot of engine displacement ")
+  theme_bw()
+
+ggplot(miles, aes(sample = cty))+
+  stat_qq()+
+  stat_qq_line()+
+  labs(title = "Q-Q plot of city miles per gallon")+
+  theme_bw()
+
+ggplot(miles, aes(y = cty))+
+  geom_boxplot()+
+  labs(title = "Boxplot of cty miles per gallon ")
+  theme_bw()
+
+ggplot(miles, aes(sample = hwy))+
+  stat_qq()+
+  stat_qq_line()+
+  labs(title = "Q-Q plot of highway miles per gallon")+
+  theme_bw()
+
+ggplot(miles, aes(y = hwy))+
+  geom_boxplot()+
+  labs(title = "Boxplot of highway miles per gallon" )+
+  theme_bw()
+```
+
+#### Regarding the engine displacement variable (displ), this variable appears to show an approximately normal distribution, although this varies from normal for the lower values of displacement. The boxplot of this variable also appears to show no outliers. Referring to the city miles per gallon variable (cty), the Q-Q plot appears to show approximate normality.There also appears to be three outliers that are greater than Q3 + 1.5 x IQR.  Finally, in terms of the highway miles per gallon variable (hwy), this variable also shows approximate normality, with two outliers with values greater than Q3 + 1.5 x IQR. 
+
+### Assessing The Impact of Outliers
+```{r}
+## calculating outer whiskers of cty and hwy boxplots
+Q1_cty <- quantile(miles$cty, 0.25)
+Q3_cty <- quantile(miles$cty, 0.75)
+IQR_cty <- (Q3_cty - Q1_cty)
+
+Q1_hwy <- quantile(miles$hwy, 0.25)
+Q3_hwy <- quantile(miles$hwy, 0.75)
+IQR_hwy <- (Q3_hwy - Q1_hwy)
+
+## filtering outliers in both variables which fall outside this range
+cty_filtered <- miles %>%
+  filter(cty > Q1_cty - 1.5 * IQR_cty & cty < Q3_cty + 1.5 * IQR_cty)
+         
+hwy_filtered <-  miles %>%
+  filter(hwy > Q1_hwy - 1.5 * IQR_hwy & hwy < Q3_hwy + 1.5 * IQR_hwy)
+         
+## calculating means with and without outliers
+mean(miles$cty, na.rm = TRUE)
+mean(cty_filtered$cty, na.rm = TRUE)
+
+mean(miles$hwy, na.rm = TRUE)
+mean(hwy_filtered$hwy, na.rm = TRUE)
+```
+#### Judging by the above results, the outliers found in both variables do not appear to greatly effect the value of their respective mean values. Therefore, these outliers will not be remobved from the analysis at this point.
+### Multivariate Analysis
+```{r}
+library(GGally)
+## using ggpairs to visualise relationship between displ, cty and hwy variables
+ggpairs(miles, c("displ", "hwy", "cty"))
+```
+
+#### Referring to above output from the ggpairs function, there appears to be a strong, negative linear relationship between engine displacement and both city and highway miles per gallon, with correlations of -0.799 and -0.766 respectively. There also appears to be a strong, positive linear relationship between city and highway miles per gallon with a correlation co-efficient of 0.956.
+
+```{r}
+## using boxplots to visualise potential differences in displ, cty and hwy variables by transmission
+ggplot(miles, aes(x = trans, y = displ))+
+  geom_boxplot()+
+  labs(title = "Boxplot of engine displacement by transmission")+
+  theme_bw()
+
+ggplot(miles, aes(x = trans, y = cty))+
+  geom_boxplot()+
+   labs(title = "Boxplot of city miles per gallon by transmission")+
+  theme_bw()
+
+ggplot(miles, aes(x = trans, y = hwy))+
+  geom_boxplot()+
+   labs(title = "Boxplot of highway miles per gallon by transmission")+
+  theme_bw()
+```
+
+#### Regarding the above boxplots, automatic cars appear to have a higher median engine displacment than manual cars. That said, there appears to be higher variation than is found in manual cars. Regarding city miles per gallon, manual cars appear to have a slightly higher median miles per gallon than automatic cars, with manual cars exhibiting higher variation. Finally,, regarding highway miles per gallon, manual cars also appear to exhibit a slightly higher median miles per gallon.
+
+
+### Executive Summary of EDA
+#### - Engine displacement, city miles per gallon, and highway miles per gallon appear to show an approximately normal distribution.
+#### - There are outliers in the city and highway miles per gallon variables. However, they do not appear to affect both mean values.
+#### - There is a strong, negative linear relationship between engine displacement and both city and highway miles per gallon.
+#### - City and highway miles per gallon appear to show a strong, positive linear relationship.
+#### - The rest of this assignment will focus on hgihway miles per gallon. ANOVA with be used to identify which variables appear to have the greatest effect on highway miles per gallon.
+
+### Regression Modelling
+```{r}
+model1 <- aov(hwy ~ trans, data = miles)
+summary(model1)
+plot(model1)
+```
+#### According to this ANOVA test, there appears to be significant differences in highway miles per gallon with regard to the transmission type. According to the model plots, this ANOVA mopdel meets all assumptions, has few outliers which do not leverage the model. The residuals of the model also appear to be normally distributed. As there are only two options in this variable, automatic or manual, a t-test will be used to assess the potential significance of this relationship.
+
+```{r}
+ggplot(miles, aes(sample = hwy, colour = trans))+
+  stat_qq() +
+  stat_qq_line()+
+  theme_bw()
+library(car)
+leveneTest(hwy ~ trans, data = miles)
+
+automatic <- miles %>%
+  filter(trans == "auto")
+manual <- miles %>%
+  filter(trans == "manual")
+wilcox.test(manual$hwy, automatic$hwy, alternative = "greater", var.eqal = TRUE)
+```
+
+#### Upon visualising the Q-Q plot, the distribution of hgihway miles per gallon for both automatic and manual cars appears to deviate from normal, particularly at lower values. Therefore, a non-parametric t-test will be used to assess the difference between both.According to Levene's test, variance is equal between both groups. The resultant Wilcoxon test appears to show a statistically significant difference between both variables, with manual cars showing a higher highway miles per gallon.
+
+### ANOVA of Highway Miles per Gallon by No. of Cylinders
+```{r}
+model2 <- aov(hwy ~ cyl, data = miles)
+summary(model2)
+plot(model2)
+TukeyHSD(model2)
+```
+
+#### According to this model, the number of cylinders appears to have a significant effect on its highway miles per gallon. The plots of this model, despite having several outliers, appears to meet all the assumptions for ANOVA. Post-hoc testing, in the form of Tukey's HSD, shows significant differences in highway miles per gallon between all numbers of cylinders, with the exception of the difference between 4 and 5 cylinders specifically. Cars with 6 cylinders appear to have significantly lower highway miles per gallon than those with 4 and 5 cylinders, while having a higher highway miles per gallon than cars with 8 cylinders. Cars with 4 cylinders appear to have significantly higher highway miles per gallon than those with 6 and 8 cylinders. Cars with 5 cylinders appear to have a significantly higher highway miles per gallon than those with 6 and 8 cylinders. Finally, cars with 8 cylinders appear to have significantly lower highway miles per gallon than those with 4, 5 and 6 cylinders.
+
+### Linear Regression Modelling
+```{r}
+model3<- lm(hwy ~ displ, data = miles)
+summary(model3)
+plot(model3)
+AIC(model3)
+```
+#### According to this model, engine displacement is a statistically significant explanatory variable with reference to hgihway miles per gallon with a p-value of 2.2e-16. It also exhibits moderate explanatory power with an adjusted r-squared of 0.585, meaning that engine displacement appears to explain roughly 58.5% of the variance in hgihway miles per gallon. The majority of model plots appear to meet the assumptions of linear regression, with the exception of the residuals vs fitted plot, which appears to show a mild quadratic effect. This will be taken into account below, where this model will be refined.
+
+### Accounting for quadratic effect in residuals
+```{r}
+model3_filtered <- lm(hwy ~ displ + I(displ^2), data = miles)
+summary(model3_filtered)
+plot(model3_filtered)
+AIC(model3_filtered)
+```
+
+### This model appears to account for this mild quadratic effect. It also increases trhe adjusted r-squared to 0.6696, a 7% increadse in the model's explanatory power. It gives the following formula to predict a car's highway miles per gallon:
+#### 49.2450 - 11.7602(displ) + 1.0954(displ)
+
+### Summary
+#### - Car transmission appears to have a significant effect on highway miles per gallon, with manual cars showing a higher highway miles per gallon on average.
+#### - The number of cylinders a car has appears to have a significant effect on highway miles per gallon.
+#### - Engine displacement appears to be a significant predictor of highway miles per gallon, explaining 55% of variability in highway miles per gallon.
+#### - When the quadratic effect is taken into account, it's explanatory power becomes even greater, accounting for almost 67% of variability in highway miles per gallon
+

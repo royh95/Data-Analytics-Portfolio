@@ -1,0 +1,203 @@
+---
+title: "Medical Cost Data Analysis"
+author: "Roy Hartigan"
+date: "2025-11-02"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Introduction
+#### This dataset contains customer data that can be used to predict medical costs. Variables included in this dataset include age, sex, BMI, number of children, smoking status, region and overall medical costs. 
+
+## Objectives
+#### - To investigate whether medical costs differ by smoking status.
+#### - To investigate if medical costs differ by region.
+#### - To establish a linear regression model which can predict medical costs.
+
+## Exploratory Data Analysis
+#### This dataset consists of 1337 observations under the variables outlined above. Quantitative variables were all stored under the correct variable type. However, categorical variables were stored in character format. Consequently, sex, smoking status and region were transformed to factor variables. There were no missing data. There was however, one observation that was duplicated. This duplicate value was removed.
+```{r}
+library(tidyverse)
+library(car)
+library(MASS)
+library(GGally)
+
+cost <- read.csv("Medical_Cost.csv")
+dim(cost)
+str(cost)
+```
+
+
+```{r, echo=FALSE}
+cost <- cost %>%
+  mutate(sex = as.factor(sex),
+         smoker = as.factor(smoker),
+         region = as.factor(region))
+
+sum(is.na(cost))
+sum(duplicated(cost))
+cost <- unique(cost)
+```
+
+### Univariate Analysis
+#### Regarding the age variable, the Q-Q plot appears to show approximate normality. However, the data appears to not be normally distributed for the lower and higher values. The boxplot shows no outliers and an even spread. According to the Shapiro test, the age variable was not normally distributed.
+#### The BMI variable appears to show almost complete normality. However, the boxplot does show several observations that are outliers, which are greater than Q3 + 1.5 x IQR. 
+#### The charges variable, as expected, is not normally distributed, instead exhibiting right skew. There are also several outliers with high values which are most likely affecting the mean value for this variable. These outliers will not be investigated as this was to be expected when dealing with medical costs, which vary greatly from person to person.
+
+```{r, echo=FALSE}
+ggplot(cost, aes(sample = age))+
+  stat_qq()+ stat_qq_line()+
+  labs(title = "Q-Q plot of age")+
+  theme_bw()
+ggplot(cost, aes(y = age))+
+  geom_boxplot()+
+  labs(title = "Boxplot of age")+
+  theme_bw()
+shapiro.test(cost$age)
+
+ggplot(cost, aes(sample = bmi))+
+  stat_qq()+ stat_qq_line()+
+  labs(title = "Q-Q plot of bmi")+
+  theme_bw()
+ggplot(cost, aes(y = bmi))+
+  geom_boxplot()+
+  labs(title = "Boxplot of bmi")+
+  theme_bw()
+
+
+ggplot(cost, aes(sample = charges))+
+  stat_qq()+ stat_qq_line()+
+  labs(title = "Q-Q plot of charges")+
+  theme_bw()
+ggplot(cost, aes(y = charges))+
+  geom_boxplot()+
+  labs(title = "Boxplot of charges")+
+  theme_bw()
+
+```
+
+
+```{r, echo=FALSE}
+ggplot(cost, aes(x = region, fill = region))+
+  geom_bar()+
+  labs(title = "Barchart of region")+
+  theme_bw()
+
+ggplot(cost, aes(x = smoker, fill = smoker))+
+  geom_bar()+
+  labs(title = "Barchart of smoking status")+
+  theme_bw()
+
+ggplot(cost, aes(x = children, fill = children))+
+  geom_bar()+
+  labs(title = "Barchart of number of children")+
+  theme_bw()
+```
+#### The barchart of region, show an almost equal amount of people from each region in the US, with a slightly higher value for those in the Southeast. The barchart for smoking status shows that the vast majority of people in this dataset are non-smokers. The barchart for number of children shows that the majority of people included have no children, with the amount decreasing as the number of children increases. 
+
+### Impact of Outliers
+
+```{r, echo=FALSE}
+Q1_bmi <- quantile(cost$bmi, 0.25)
+Q3_bmi <- quantile(cost$bmi, 0.75)
+iqr_bmi <- Q3_bmi - Q1_bmi
+
+bmi_filt <- cost %>%
+  filter(bmi > Q1_bmi - 1.5* iqr_bmi & bmi < Q3_bmi + 1.5* iqr_bmi)
+
+mean(bmi_filt$bmi, na.rm = TRUE)
+mean(cost$bmi, na.rm = TRUE)
+```
+
+#### Outliers do not appear to have much of an impact on the mean value for BMI. When outliers were removed, the mean value for BMI only dropped by roughly 0.13.
+
+### Multivariate Analysis
+```{r, echo=FALSE}
+ggpairs(cost, c("bmi", "charges"))
+
+ggplot(cost, aes(x = sex, y = charges, colour = sex))+
+  geom_boxplot()+
+  scale_y_log10()+
+  labs(title = "Boxplot of charges by sex")
+  theme_bw()
+
+ggplot(cost, aes(x = region, y = charges, colour = region))+
+  geom_boxplot()+
+  labs(title ="Boxplot of charges by region")+
+  scale_y_log10()+
+  theme_bw()
+ggplot(cost, aes(x = smoker, y = charges, colour = smoker))+
+  geom_boxplot()+
+  labs(title = "Boxplot of charges by smoking status")+
+  scale_y_log10()+
+  theme_bw()
+```
+
+#### Thje boxplot of medical costs by smoking status appears to show a much higher median cost for smokers. Region does not appear to have much influence on medical costs according to the boxplot of charges by region, with each region having a similar median value. This also appears to be the case for sex and charges. Regarding the relationship between BMI and medical costs, there appears to be a weak positive relationship between these variables, as seen by the scatter plot and correlation co-efficient of 0.198.
+
+## Regression Modelling
+```{r, echo=FALSE}
+model1<- lm(charges ~ age + sex + smoker + bmi, data = cost)
+summary(model1)
+
+model2 <- lm(charges ~ age + smoker + bmi, data = cost)
+summary(model2)
+plot(model2)
+
+```
+
+#### The aim of this model was to predict future medical costs using the data provided in this dataset. For the first linear regression model, the age, sex, smoker and bmi variables were used as explanatory variables. This model showed that sex was not a significant predictor of medical charges. 
+#### In the subsequent model, model 2, this variable was removed. This resulted in an overall statistically significant model, with all explanatory variables showing a p-value of 2e-16. The adjusted r-squared was 0.7467, meaning that this model was able to explain roughly 75% of the variability in medical costs, showing strong explanatory power. The plots of this model show that it had no leverage points, exhibited homoscedasticity, the residuals were normally distributed and there was no significant quadratic effect. 
+
+### Predicting Medical Costs
+#### For the purpose of this prediction, two hypothetical cases will be examined. The first is a 32 year old, non-smoker, with a BMI of 23. The second, a 55 year old, smoker with a BMI of 33. The code below will create a dataframe with these observations and use this model to predict their respective medical costs.
+
+```{r}
+new_data <- tibble(age = c(32, 55), smoker = c("no", "yes"), bmi = c(23, 33))
+
+predict(model2, newdata = new_data)
+```
+
+#### This model predicts that our first example, the 32 year old, non-smoker, with a BMI of 23, would have medical costs of $4050.88. It predicts that our second example, the 55 year old, smoker, with a BMI of 33, would have a miuch higher medical cost of $37066.41. This is to be expected as the incidence of many medical conditions increase as we age and smoking and obesity also increase the risk of poor health, requiring increased medical intervention.
+
+## Hypothesis Testing 
+#### As outlined above, the objectives of this analysis are to investiagte whether or not smoking status or region had a significant effect on medical costs.
+
+### Smokers vs. Non-Smokers
+```{r}
+smoker_data <- cost %>%
+  filter(smoker == "yes")
+ggplot(smoker_data, aes(sample = charges))+
+  stat_qq()+ stat_qq_line()+
+  theme_bw()
+
+
+nonsmoker_data <- cost %>%
+  filter(smoker == "no")
+ggplot(nonsmoker_data, aes(sample = charges))+
+  stat_qq()+ stat_qq_line()+
+  theme_bw()
+
+leveneTest(charges ~ smoker, data = cost)
+
+wilcox.test(log(smoker_data$charges), log(nonsmoker_data$charges), alternative = "greater")
+```
+#### The Wilcoxon test was selected for this research question as the data does not appear to follow a normal distribution, especially for non-smokers. The Levene Test also showed unequal variance between both groups. Consequently, a log transformation was performed for these two variables to stabilise for this unequal variance. The Wilcoxon test shows that smokers do have a significantly higher medical cost to pay than non-smokers. This is expected due to the plethora of health complaints caused by smoking.
+
+### Medical Costs by Region
+```{r}
+ANOVA1 <- aov(charges ~ region, data = cost)
+summary(ANOVA1)
+plot(ANOVA1)
+
+TukeyHSD(ANOVA1)
+```
+#### This ANOVA model appears to satisfy all the assumptions of the test. It also shows that medical costs are significantly affected by region. Tukey's HSD was used to find where these significant differences lay. According to this test, the only significant difference was between the Southwest and Southeast, with the Southeast having a higher cost on average. 
+
+## Conclusion
+#### - Age, sex and BMI are significant predictors of medical costs.
+#### - Expectedly, smokers appear to pay higher medical costs on average than non-smokers.
+#### - There are no significant differences in medical costs by region, with the one exception being between the Southwest and Southeast.
